@@ -1,0 +1,11 @@
+{
+  "fire": {
+    "columns": 4,
+    "rows": 2,
+    "frameWidth": 443,
+    "frameHeight": 443
+  },
+  "hands": {
+    "firstPerson": true
+  }
+}

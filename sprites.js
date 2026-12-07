@@ -1,0 +1,19 @@
+import {loadSceneAssets,windAt} from './weather.js';
+import {GRIP,hammerPose,hammerPoseAt,HAND_PIXEL_SIZE} from './staging.js';
+function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
+function pixelSprite(image,width){if(!image)return null;const c=canvas(width,Math.round(width*image.height/image.width)),g=c.getContext('2d');g.drawImage(image,0,0,c.width,c.height);return c;}
+function litSprite(source,level,left){const c=canvas(source.width,source.height),g=c.getContext('2d');g.drawImage(source,0,0);const im=g.getImageData(0,0,c.width,c.height),d=im.data;for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){const u=x/c.width,v=y/c.height,i=(y*c.width+x)*4;if(!d[i+3])continue;const illum=Math.max(0,1-Math.hypot((u-(left?.9:.12))*.75,(v-.02)*.9)/1.12),shade=left?Math.max(.66,Math.min(1,((u-.66)/.25)**2+((v-.41)/.19)**2)) :1,fire=.84+level*.035;d[i]=(d[i]*(.53+illum*.55)+illum*19*fire)*shade;d[i+1]=(d[i+1]*(.55+illum*.41)+illum*6*fire)*shade;d[i+2]=(d[i+2]*(.66+illum*.18)+4*(1-illum))*shade;}g.putImageData(im,0,0);return c;}
+function frontMask(source){const c=canvas(source.width,source.height),g=c.getContext('2d');g.drawImage(source,0,0);g.globalCompositeOperation='destination-in';g.beginPath();for(const shape of [GRIP.thumb,GRIP.fingers]){shape.forEach(([x,y],i)=>i?g.lineTo(x*c.width,y*c.height):g.moveTo(x*c.width,y*c.height));g.closePath();}g.fill();return c;}
+export class Sprites {
+ constructor(){this.frames=[];this.leftFrames=[];this.rightFrames=[];this.frontFrames=[];this.ready=loadSceneAssets().then(a=>{this.left=pixelSprite(a.left,120);this.right=pixelSprite(a.right,Math.round(GRIP.hammer.w/HAND_PIXEL_SIZE));if(this.left&&this.right)for(let i=0;i<8;i++){this.leftFrames.push(litSprite(this.left,i,true));this.rightFrames.push(litSprite(this.right,i,false));this.frontFrames.push(frontMask(this.leftFrames[i]));}if(a.fire){const fw=a.fire.width/4,fh=a.fire.height/2;for(let i=0;i<8;i++){const frame=canvas(64,80),g=frame.getContext('2d');g.drawImage(a.fire,(i%4)*fw,Math.floor(i/4)*fh,fw,fh,0,0,64,80);this.frames.push(frame);}}});}
+ drawLeft(c,level=4,front=false){const image=(front?this.frontFrames:this.leftFrames)[level];if(!image)return;const p=GRIP.left;c.save();c.imageSmoothingEnabled=false;if(!front)c.drawImage(image,0,image.height-14,image.width,14,p.x,p.y+p.h-3,p.w,180);c.drawImage(image,p.x,p.y,p.w,p.h);c.restore();}
+ drawRight(c,strike,level=4,elapsed=null){const image=this.rightFrames[level];if(!image)return;const pose=elapsed===null?hammerPose(strike):hammerPoseAt(elapsed),h=GRIP.hammer;c.save();c.imageSmoothingEnabled=false;c.translate(pose.x,pose.y);c.rotate(pose.angle);const x=-h.pivot.x*h.w,y=-h.pivot.y*h.h;c.drawImage(image,x,y,h.w,h.w*image.height/image.width);c.restore();}
+ drawHands(c,strike,level=4){this.drawLeft(c,level);this.drawRight(c,strike,level);}
+ drawFire(c,t,reduced){if(!this.frames.length)return;const frame=this.frames[reduced?0:Math.floor(t*8)%8],wind=reduced?{strength:.18}:windAt(t),lean=wind.strength*45,width=176,height=208,baseX=950,baseY=718,flameRows=50;
+  c.save();c.imageSmoothingEnabled=false;
+  // Flame rows bend smoothly in a gust. The canonical logs below never move.
+  for(let row=0;row<flameRows;row+=2){const above=1-row/flameRows,dx=lean*above**1.55,compress=1-wind.strength*.12,flameBase=baseY-height*30/80;const y=baseY-height+(row/80)*height;c.drawImage(frame,0,row,64,2,baseX-width/2+dx,flameBase+(y-flameBase)*compress,width,height*2/80*compress+1);}
+  c.drawImage(this.frames[0],0,50,64,30,baseX-width/2,baseY-height*30/80,width,height*30/80);c.restore();
+  if(!reduced){for(let i=0;i<5;i++){const age=(t*.19+i*.21)%1,y=590-age*140,x=950+age*wind.strength*95+Math.sin(t*.4+i)*12,r=8+age*25;const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(117,129,128,${Math.sin(age*Math.PI)*.065})`);g.addColorStop(1,'#7a868600');c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);}}
+ }
+}

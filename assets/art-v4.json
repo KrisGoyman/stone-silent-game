@@ -1,0 +1,17 @@
+{
+  "world": [
+    1600,
+    1000
+  ],
+  "pixelScale": 0.5,
+  "shadowAtlas": {
+    "columns": 4,
+    "rows": 2,
+    "cell": [
+      128,
+      256
+    ]
+  },
+  "rocks": 8,
+  "clouds": 4
+}
